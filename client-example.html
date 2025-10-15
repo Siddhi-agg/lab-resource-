@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lab Scheduler - Real-time Updates Demo</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+          Oxygen, Ubuntu, Cantarell, sans-serif;
+        background: #f5f5f5;
+        padding: 20px;
+      }
+
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+
+      h1 {
+        color: #333;
+        margin-bottom: 10px;
+      }
+
+      .subtitle {
+        color: #666;
+        margin-bottom: 30px;
+      }
+
+      .section {
+        background: white;
+        border-radius: 8px;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+
+      h2 {
+        color: #333;
+        margin-bottom: 15px;
+        border-bottom: 2px solid #4caf50;
+        padding-bottom: 10px;
+      }
+
+      .status {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 4px;
+        font-size: 14px;
+        font-weight: 500;
+      }
+
+      .status.connected {
+        background: #4caf50;
+        color: white;
+      }
+
+      .status.disconnected {
+        background: #f44336;
+        color: white;
+      }
+
+      .form-group {
+        margin-bottom: 15px;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 5px;
+        color: #555;
+        font-weight: 500;
+      }
+
+      input,
+      button {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+      }
+
+      button {
+        background: #4caf50;
+        color: white;
+        border: none;
+        cursor: pointer;
+        font-weight: 500;
+        margin-top: 10px;
+      }
+
+      button:hover {
+        background: #45a049;
+      }
+
+      button:disabled {
+        background: #ccc;
+        cursor: not-allowed;
+      }
+
+      .event-log {
+        max-height: 400px;
+        overflow-y: auto;
+        background: #f9f9f9;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        padding: 15px;
+      }
+
+      .event-item {
+        padding: 10px;
+        margin-bottom: 10px;
+        border-left: 4px solid #4caf50;
+        background: white;
+        border-radius: 4px;
+      }
+
+      .event-item.booking_created {
+        border-left-color: #4caf50;
+      }
+
+      .event-item.booking_cancelled {
+        border-left-color: #f44336;
+      }
+
+      .event-item.waitlist_promoted {
+        border-left-color: #ff9800;
+      }
+
+      .event-item.slot_updated {
+        border-left-color: #2196f3;
+      }
+
+      .event-time {
+        font-size: 12px;
+        color: #999;
+        margin-bottom: 5px;
+      }
+
+      .event-type {
+        font-weight: 600;
+        color: #333;
+        margin-bottom: 5px;
+        text-transform: uppercase;
+        font-size: 12px;
+      }
+
+      .event-data {
+        font-size: 14px;
+        color: #555;
+        font-family: 'Courier New', monospace;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+      }
+
+      .room-controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-top: 15px;
+      }
+
+      .clear-btn {
+        background: #666;
+        margin-top: 0;
+      }
+
+      .clear-btn:hover {
+        background: #555;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🔬 Lab Scheduler - Real-time Updates</h1>
+      <p class="subtitle">WebSocket client demo for booking notifications</p>
+
+      <!-- Connection Section -->
+      <div class="section">
+        <h2>🔌 Connection</h2>
+        <div class="form-group">
+          <label for="serverUrl">Server URL:</label>
+          <input
+            type="text"
+            id="serverUrl"
+            value="http://localhost:3000"
+            placeholder="http://localhost:3000"
+          />
+        </div>
+        <div class="form-group">
+          <label for="authToken">JWT Token:</label>
+          <input
+            type="text"
+            id="authToken"
+            placeholder="Paste your JWT token here"
+          />
+        </div>
+        <div>
+          <strong>Status:</strong>
+          <span id="connectionStatus" class="status disconnected"
+            >Disconnected</span
+          >
+        </div>
+        <button id="connectBtn" onclick="connect()">Connect</button>
+        <button id="disconnectBtn" onclick="disconnect()" disabled>
+          Disconnect
+        </button>
+      </div>
+
+      <!-- Room Management Section -->
+      <div class="section">
+        <h2>🚪 Room Management</h2>
+        <div class="form-group">
+          <label for="resourceId">Resource ID:</label>
+          <input type="text" id="resourceId" placeholder="Enter resource ID" />
+        </div>
+        <div class="room-controls">
+          <button onclick="joinResource()">Join Resource Room</button>
+          <button onclick="leaveResource()">Leave Resource Room</button>
+        </div>
+
+        <div class="form-group" style="margin-top: 20px">
+          <label for="slotResourceId">Slot Resource ID:</label>
+          <input
+            type="text"
+            id="slotResourceId"
+            placeholder="Enter resource ID"
+          />
+        </div>
+        <div class="form-group">
+          <label for="slotStartTime">Start Time:</label>
+          <input type="datetime-local" id="slotStartTime" />
+        </div>
+        <div class="form-group">
+          <label for="slotEndTime">End Time:</label>
+          <input type="datetime-local" id="slotEndTime" />
+        </div>
+        <div class="room-controls">
+          <button onclick="joinSlot()">Join Slot Room</button>
+          <button onclick="leaveSlot()">Leave Slot Room</button>
+        </div>
+      </div>
+
+      <!-- Event Log Section -->
+      <div class="section">
+        <h2>📋 Event Log</h2>
+        <button class="clear-btn" onclick="clearLog()">Clear Log</button>
+        <div id="eventLog" class="event-log">
+          <p style="color: #999; text-align: center">
+            No events yet. Connect to start receiving events.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let socket = null;
+      const eventLog = document.getElementById('eventLog');
+      const connectBtn = document.getElementById('connectBtn');
+      const disconnectBtn = document.getElementById('disconnectBtn');
+      const statusEl = document.getElementById('connectionStatus');
+
+      // Socket.IO event names (matching backend)
+      const EVENTS = {
+        BOOKING_CREATED: 'booking_created',
+        BOOKING_CANCELLED: 'booking_cancelled',
+        WAITLIST_PROMOTED: 'waitlist_promoted',
+        SLOT_UPDATED: 'slot_updated',
+        ERROR: 'error',
+      };
+
+      function connect() {
+        const serverUrl = document.getElementById('serverUrl').value;
+        const authToken = document.getElementById('authToken').value;
+
+        if (!authToken) {
+          alert('Please enter a JWT token');
+          return;
+        }
+
+        // Create Socket.IO connection with authentication
+        socket = io(serverUrl, {
+          auth: {
+            token: authToken,
+          },
+          transports: ['websocket', 'polling'],
+        });
+
+        // Connection event handlers
+        socket.on('connect', () => {
+          console.log('Connected to server');
+          updateConnectionStatus(true);
+          logEvent('system', 'Connected to server');
+        });
+
+        socket.on('disconnect', () => {
+          console.log('Disconnected from server');
+          updateConnectionStatus(false);
+          logEvent('system', 'Disconnected from server');
+        });
+
+        socket.on('connect_error', (error) => {
+          console.error('Connection error:', error);
+          logEvent('error', `Connection error: ${error.message}`);
+          updateConnectionStatus(false);
+        });
+
+        // Booking event handlers
+        socket.on(EVENTS.BOOKING_CREATED, (data) => {
+          console.log('Booking created:', data);
+          logEvent(EVENTS.BOOKING_CREATED, JSON.stringify(data, null, 2));
+        });
+
+        socket.on(EVENTS.BOOKING_CANCELLED, (data) => {
+          console.log('Booking cancelled:', data);
+          logEvent(EVENTS.BOOKING_CANCELLED, JSON.stringify(data, null, 2));
+        });
+
+        socket.on(EVENTS.WAITLIST_PROMOTED, (data) => {
+          console.log('Waitlist promoted:', data);
+          logEvent(EVENTS.WAITLIST_PROMOTED, JSON.stringify(data, null, 2));
+        });
+
+        socket.on(EVENTS.SLOT_UPDATED, (data) => {
+          console.log('Slot updated:', data);
+          logEvent(EVENTS.SLOT_UPDATED, JSON.stringify(data, null, 2));
+        });
+
+        socket.on(EVENTS.ERROR, (data) => {
+          console.error('Error:', data);
+          logEvent('error', JSON.stringify(data, null, 2));
+        });
+      }
+
+      function disconnect() {
+        if (socket) {
+          socket.disconnect();
+          socket = null;
+        }
+      }
+
+      function joinResource() {
+        const resourceId = document.getElementById('resourceId').value;
+        if (!socket || !socket.connected) {
+          alert('Please connect first');
+          return;
+        }
+        if (!resourceId) {
+          alert('Please enter a resource ID');
+          return;
+        }
+        socket.emit('join-resource', parseInt(resourceId));
+        logEvent('system', `Joined resource room: ${resourceId}`);
+      }
+
+      function leaveResource() {
+        const resourceId = document.getElementById('resourceId').value;
+        if (!socket || !socket.connected) {
+          alert('Please connect first');
+          return;
+        }
+        if (!resourceId) {
+          alert('Please enter a resource ID');
+          return;
+        }
+        socket.emit('leave-resource', parseInt(resourceId));
+        logEvent('system', `Left resource room: ${resourceId}`);
+      }
+
+      function joinSlot() {
+        const resourceId = document.getElementById('slotResourceId').value;
+        const startTime = document.getElementById('slotStartTime').value;
+        const endTime = document.getElementById('slotEndTime').value;
+
+        if (!socket || !socket.connected) {
+          alert('Please connect first');
+          return;
+        }
+        if (!resourceId || !startTime || !endTime) {
+          alert('Please fill all slot fields');
+          return;
+        }
+
+        socket.emit('join-slot', {
+          resourceId: parseInt(resourceId),
+          startTime: new Date(startTime).toISOString(),
+          endTime: new Date(endTime).toISOString(),
+        });
+        logEvent(
+          'system',
+          `Joined slot room: ${resourceId} (${startTime} - ${endTime})`
+        );
+      }
+
+      function leaveSlot() {
+        const resourceId = document.getElementById('slotResourceId').value;
+        const startTime = document.getElementById('slotStartTime').value;
+        const endTime = document.getElementById('slotEndTime').value;
+
+        if (!socket || !socket.connected) {
+          alert('Please connect first');
+          return;
+        }
+        if (!resourceId || !startTime || !endTime) {
+          alert('Please fill all slot fields');
+          return;
+        }
+
+        socket.emit('leave-slot', {
+          resourceId: parseInt(resourceId),
+          startTime: new Date(startTime).toISOString(),
+          endTime: new Date(endTime).toISOString(),
+        });
+        logEvent(
+          'system',
+          `Left slot room: ${resourceId} (${startTime} - ${endTime})`
+        );
+      }
+
+      function updateConnectionStatus(connected) {
+        if (connected) {
+          statusEl.textContent = 'Connected';
+          statusEl.className = 'status connected';
+          connectBtn.disabled = true;
+          disconnectBtn.disabled = false;
+        } else {
+          statusEl.textContent = 'Disconnected';
+          statusEl.className = 'status disconnected';
+          connectBtn.disabled = false;
+          disconnectBtn.disabled = true;
+        }
+      }
+
+      function logEvent(type, message) {
+        if (
+          eventLog.children.length === 1 &&
+          eventLog.children[0].tagName === 'P'
+        ) {
+          eventLog.innerHTML = '';
+        }
+
+        const eventItem = document.createElement('div');
+        eventItem.className = `event-item ${type}`;
+
+        const timestamp = new Date().toLocaleTimeString();
+        eventItem.innerHTML = `
+        <div class="event-time">${timestamp}</div>
+        <div class="event-type">${type}</div>
+        <div class="event-data">${message}</div>
+      `;
+
+        eventLog.insertBefore(eventItem, eventLog.firstChild);
+
+        // Keep only last 50 events
+        while (eventLog.children.length > 50) {
+          eventLog.removeChild(eventLog.lastChild);
+        }
+      }
+
+      function clearLog() {
+        eventLog.innerHTML =
+          '<p style="color: #999; text-align: center;">Log cleared.</p>';
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,85 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  name          String
+  email         String    @unique
+  password_hash String
+  role          Role      @default(STUDENT)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  bookings      Booking[]
+
+  @@map("users")
+}
+
+enum Role {
+  STUDENT
+  TA
+  ADMIN
+}
+
+model Resource {
+  id              String          @id @default(uuid())
+  name            String
+  description     String?
+  capacity        Int
+  slotDuration    Int             @default(120) // Duration in minutes (default: 2 hours)
+  startHour       Int             @default(8)   // Start hour (default: 8 AM)
+  endHour         Int             @default(22)  // End hour (default: 10 PM)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  recurringRules  RecurringRule[]
+  bookings        Booking[]
+
+  @@map("resources")
+}
+
+model RecurringRule {
+  id           String    @id @default(uuid())
+  resourceId   String
+  resource     Resource  @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  dayOfWeek    Int       // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
+  startTime    String    // Format: "HH:MM" (e.g., "09:00")
+  endTime      String    // Format: "HH:MM" (e.g., "17:00")
+  startDate    DateTime  // When this rule becomes active
+  endDate      DateTime? // When this rule expires (null = indefinite)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("recurring_rules")
+}
+
+model Booking {
+  id               String        @id @default(uuid())
+  userId           String
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resourceId       String
+  resource         Resource      @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  startTime        DateTime
+  endTime          DateTime
+  status           BookingStatus @default(CONFIRMED)
+  waitlistPosition Int?          // Position in waitlist (null if confirmed)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@index([resourceId, startTime, endTime])
+  @@index([userId])
+  @@map("bookings")
+}
+
+enum BookingStatus {
+  CONFIRMED
+  WAITLISTED
+  CANCELLED
+}

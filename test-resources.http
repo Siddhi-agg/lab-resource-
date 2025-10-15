@@ -1,0 +1,219 @@
+# ========================================
+# AUTHENTICATION ENDPOINTS
+# ========================================
+
+### Health Check
+GET http://localhost:3000/health
+
+### Register a new Admin user
+POST http://localhost:3000/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Admin User",
+  "email": "admin@example.com",
+  "password": "password123",
+  "role": "ADMIN"
+}
+
+### Register a Student user
+POST http://localhost:3000/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "John Doe",
+  "email": "john@example.com",
+  "password": "password123",
+  "role": "STUDENT"
+}
+
+### Login as Admin
+POST http://localhost:3000/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "password123"
+}
+
+### Login as Student
+POST http://localhost:3000/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "john@example.com",
+  "password": "password123"
+}
+
+# ========================================
+# RESOURCE MANAGEMENT ENDPOINTS
+# ========================================
+
+### Create a new resource (Admin only)
+# Replace ADMIN_TOKEN with your JWT token from login
+POST http://localhost:3000/api/resources
+Content-Type: application/json
+Authorization: Bearer ADMIN_TOKEN
+
+{
+  "name": "Computer Lab A",
+  "description": "Main computer lab with 30 workstations",
+  "capacity": 30,
+  "slotDuration": 120,
+  "startHour": 8,
+  "endHour": 22
+}
+
+### Create another resource with different settings
+POST http://localhost:3000/api/resources
+Content-Type: application/json
+Authorization: Bearer ADMIN_TOKEN
+
+{
+  "name": "Physics Lab",
+  "description": "Physics laboratory for experiments",
+  "capacity": 20,
+  "slotDuration": 180,
+  "startHour": 9,
+  "endHour": 18
+}
+
+### Create a resource with default settings (2-hour slots, 8 AM - 10 PM)
+POST http://localhost:3000/api/resources
+Content-Type: application/json
+Authorization: Bearer ADMIN_TOKEN
+
+{
+  "name": "Study Room 101",
+  "description": "Small study room",
+  "capacity": 10
+}
+
+### Get all resources (Public)
+GET http://localhost:3000/api/resources
+
+### Get single resource by ID
+# Replace RESOURCE_ID with actual resource ID
+GET http://localhost:3000/api/resources/RESOURCE_ID
+
+# ========================================
+# RECURRING RULES ENDPOINTS
+# ========================================
+
+### Add recurring rule - Monday 9 AM to 5 PM (Admin only)
+# Replace RESOURCE_ID with actual resource ID
+POST http://localhost:3000/api/resources/RESOURCE_ID/rules
+Content-Type: application/json
+Authorization: Bearer ADMIN_TOKEN
+
+{
+  "dayOfWeek": 1,
+  "startTime": "09:00",
+  "endTime": "17:00",
+  "startDate": "2025-01-01",
+  "endDate": "2025-12-31"
+}
+
+### Add recurring rule - Tuesday 10 AM to 6 PM
+POST http://localhost:3000/api/resources/RESOURCE_ID/rules
+Content-Type: application/json
+Authorization: Bearer ADMIN_TOKEN
+
+{
+  "dayOfWeek": 2,
+  "startTime": "10:00",
+  "endTime": "18:00",
+  "startDate": "2025-01-01"
+}
+
+### Add recurring rule - Wednesday all day
+POST http://localhost:3000/api/resources/RESOURCE_ID/rules
+Content-Type: application/json
+Authorization: Bearer ADMIN_TOKEN
+
+{
+  "dayOfWeek": 3,
+  "startTime": "08:00",
+  "endTime": "22:00",
+  "startDate": "2025-01-01",
+  "endDate": "2025-06-30"
+}
+
+### Add recurring rule - Thursday and Friday
+POST http://localhost:3000/api/resources/RESOURCE_ID/rules
+Content-Type: application/json
+Authorization: Bearer ADMIN_TOKEN
+
+{
+  "dayOfWeek": 4,
+  "startTime": "09:00",
+  "endTime": "17:00",
+  "startDate": "2025-01-01"
+}
+
+POST http://localhost:3000/api/resources/RESOURCE_ID/rules
+Content-Type: application/json
+Authorization: Bearer ADMIN_TOKEN
+
+{
+  "dayOfWeek": 5,
+  "startTime": "09:00",
+  "endTime": "17:00",
+  "startDate": "2025-01-01"
+}
+
+### Add weekend rule - Saturday
+POST http://localhost:3000/api/resources/RESOURCE_ID/rules
+Content-Type: application/json
+Authorization: Bearer ADMIN_TOKEN
+
+{
+  "dayOfWeek": 6,
+  "startTime": "10:00",
+  "endTime": "16:00",
+  "startDate": "2025-01-01"
+}
+
+### Get all rules for a resource
+GET http://localhost:3000/api/resources/RESOURCE_ID/rules
+
+# ========================================
+# AVAILABILITY / SLOT GENERATION ENDPOINTS
+# ========================================
+
+### Get availability for week 42 of 2025
+# Replace RESOURCE_ID with actual resource ID
+GET http://localhost:3000/api/resources/RESOURCE_ID/availability?week=2025-W42
+
+### Get availability for current week (Week 42)
+GET http://localhost:3000/api/resources/RESOURCE_ID/availability?week=2025-W42
+
+### Get availability for a different week
+GET http://localhost:3000/api/resources/RESOURCE_ID/availability?week=2025-W01
+
+### Get availability for week 52
+GET http://localhost:3000/api/resources/RESOURCE_ID/availability?week=2025-W52
+
+# ========================================
+# NOTES
+# ========================================
+
+# Day of Week mapping:
+# 0 = Sunday
+# 1 = Monday
+# 2 = Tuesday
+# 3 = Wednesday
+# 4 = Thursday
+# 5 = Friday
+# 6 = Saturday
+
+# Time format: HH:MM (24-hour format)
+# Week format: YYYY-WW (e.g., 2025-W42)
+
+# Slot generation logic:
+# - Generates virtual time slots based on resource settings
+# - slotDuration: Duration of each slot in minutes (default: 120)
+# - startHour: Daily start hour (default: 8)
+# - endHour: Daily end hour (default: 22)
+# - Slots are marked as "available: true" only if they fall within a recurring rule
+# - Multiple rules can overlap for the same day

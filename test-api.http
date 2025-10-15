@@ -1,0 +1,56 @@
+### Health Check
+GET http://localhost:3000/health
+
+### Register a new user (Student)
+POST http://localhost:3000/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "John Doe",
+  "email": "john@example.com",
+  "password": "password123",
+  "role": "STUDENT"
+}
+
+### Register a TA
+POST http://localhost:3000/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Jane Smith",
+  "email": "jane@example.com",
+  "password": "password123",
+  "role": "TA"
+}
+
+### Register an Admin
+POST http://localhost:3000/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Admin User",
+  "email": "admin@example.com",
+  "password": "password123",
+  "role": "ADMIN"
+}
+
+### Login
+POST http://localhost:3000/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "john@example.com",
+  "password": "password123"
+}
+
+### Access protected route (Student) - Replace YOUR_JWT_TOKEN with actual token from login
+GET http://localhost:3000/api/student
+Authorization: Bearer YOUR_JWT_TOKEN
+
+### Access TA route - Replace YOUR_JWT_TOKEN with TA or Admin token
+GET http://localhost:3000/api/ta
+Authorization: Bearer YOUR_JWT_TOKEN
+
+### Access Admin route - Replace YOUR_JWT_TOKEN with Admin token
+GET http://localhost:3000/api/admin
+Authorization: Bearer YOUR_JWT_TOKEN

@@ -1,0 +1,346 @@
+# ========================================
+# BOOKING API TESTS
+# ========================================
+
+### Prerequisites: 
+# 1. Register and login users (admin, student1, student2, student3)
+# 2. Create a resource with capacity 2
+# 3. Add recurring rules for the resource
+
+# ========================================
+# STEP 1: CREATE USERS
+# ========================================
+
+### Register Student 1
+POST http://localhost:3000/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Alice Student",
+  "email": "alice@example.com",
+  "password": "password123",
+  "role": "STUDENT"
+}
+
+### Register Student 2
+POST http://localhost:3000/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Bob Student",
+  "email": "bob@example.com",
+  "password": "password123",
+  "role": "STUDENT"
+}
+
+### Register Student 3
+POST http://localhost:3000/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Charlie Student",
+  "email": "charlie@example.com",
+  "password": "password123",
+  "role": "STUDENT"
+}
+
+### Login as Student 1
+POST http://localhost:3000/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "alice@example.com",
+  "password": "password123"
+}
+
+### Login as Student 2
+POST http://localhost:3000/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "bob@example.com",
+  "password": "password123"
+}
+
+### Login as Student 3
+POST http://localhost:3000/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "charlie@example.com",
+  "password": "password123"
+}
+
+# ========================================
+# STEP 2: CREATE RESOURCE (Admin)
+# ========================================
+
+### Create a resource with capacity 2
+POST http://localhost:3000/api/resources
+Content-Type: application/json
+Authorization: Bearer ADMIN_TOKEN
+
+{
+  "name": "Computer Lab B",
+  "description": "Small lab with limited capacity",
+  "capacity": 2
+}
+
+### Add recurring rule for Monday
+POST http://localhost:3000/api/resources/RESOURCE_ID/rules
+Content-Type: application/json
+Authorization: Bearer ADMIN_TOKEN
+
+{
+  "dayOfWeek": 1,
+  "startTime": "08:00",
+  "endTime": "22:00",
+  "startDate": "2025-01-01"
+}
+
+# ========================================
+# STEP 3: CREATE BOOKINGS (Testing Capacity)
+# ========================================
+
+### Booking 1: Alice books 10:00-12:00 (Should be CONFIRMED - slot 1/2)
+POST http://localhost:3000/api/bookings
+Content-Type: application/json
+Authorization: Bearer ALICE_TOKEN
+
+{
+  "resourceId": "RESOURCE_ID",
+  "startTime": "2025-10-20T10:00:00.000Z",
+  "endTime": "2025-10-20T12:00:00.000Z"
+}
+
+### Booking 2: Bob books 10:00-12:00 (Should be CONFIRMED - slot 2/2)
+POST http://localhost:3000/api/bookings
+Content-Type: application/json
+Authorization: Bearer BOB_TOKEN
+
+{
+  "resourceId": "RESOURCE_ID",
+  "startTime": "2025-10-20T10:00:00.000Z",
+  "endTime": "2025-10-20T12:00:00.000Z"
+}
+
+### Booking 3: Charlie books 10:00-12:00 (Should be WAITLISTED - capacity full)
+POST http://localhost:3000/api/bookings
+Content-Type: application/json
+Authorization: Bearer CHARLIE_TOKEN
+
+{
+  "resourceId": "RESOURCE_ID",
+  "startTime": "2025-10-20T10:00:00.000Z",
+  "endTime": "2025-10-20T12:00:00.000Z"
+}
+
+# ========================================
+# STEP 4: VIEW BOOKINGS
+# ========================================
+
+### Get all bookings for Alice
+GET http://localhost:3000/api/bookings
+Authorization: Bearer ALICE_TOKEN
+
+### Get all bookings for Bob
+GET http://localhost:3000/api/bookings
+Authorization: Bearer BOB_TOKEN
+
+### Get all bookings for Charlie (should see waitlisted booking)
+GET http://localhost:3000/api/bookings
+Authorization: Bearer CHARLIE_TOKEN
+
+### Filter bookings by resource
+GET http://localhost:3000/api/bookings?resource_id=RESOURCE_ID
+Authorization: Bearer ALICE_TOKEN
+
+### Filter bookings by status
+GET http://localhost:3000/api/bookings?status=CONFIRMED
+Authorization: Bearer ALICE_TOKEN
+
+### Filter bookings by status (waitlisted)
+GET http://localhost:3000/api/bookings?status=WAITLISTED
+Authorization: Bearer CHARLIE_TOKEN
+
+### Get specific booking by ID
+GET http://localhost:3000/api/bookings/BOOKING_ID
+Authorization: Bearer ALICE_TOKEN
+
+# ========================================
+# STEP 5: CANCEL BOOKING & WAITLIST PROMOTION
+# ========================================
+
+### Alice cancels her booking (Charlie should be auto-promoted)
+DELETE http://localhost:3000/api/bookings/ALICE_BOOKING_ID
+Authorization: Bearer ALICE_TOKEN
+
+### Check Charlie's bookings (should now be CONFIRMED)
+GET http://localhost:3000/api/bookings
+Authorization: Bearer CHARLIE_TOKEN
+
+# ========================================
+# STEP 6: ERROR CASES
+# ========================================
+
+### Try to book invalid time range (not 2 hours)
+POST http://localhost:3000/api/bookings
+Content-Type: application/json
+Authorization: Bearer ALICE_TOKEN
+
+{
+  "resourceId": "RESOURCE_ID",
+  "startTime": "2025-10-20T14:00:00.000Z",
+  "endTime": "2025-10-20T15:00:00.000Z"
+}
+
+### Try to book past time
+POST http://localhost:3000/api/bookings
+Content-Type: application/json
+Authorization: Bearer ALICE_TOKEN
+
+{
+  "resourceId": "RESOURCE_ID",
+  "startTime": "2024-10-20T10:00:00.000Z",
+  "endTime": "2024-10-20T12:00:00.000Z"
+}
+
+### Try to book same slot twice (duplicate booking)
+POST http://localhost:3000/api/bookings
+Content-Type: application/json
+Authorization: Bearer BOB_TOKEN
+
+{
+  "resourceId": "RESOURCE_ID",
+  "startTime": "2025-10-20T10:00:00.000Z",
+  "endTime": "2025-10-20T12:00:00.000Z"
+}
+
+### Try to cancel someone else's booking (should fail)
+DELETE http://localhost:3000/api/bookings/BOB_BOOKING_ID
+Authorization: Bearer ALICE_TOKEN
+
+### Try to view someone else's bookings (should fail)
+GET http://localhost:3000/api/bookings?user_id=BOB_USER_ID
+Authorization: Bearer ALICE_TOKEN
+
+### Try to book without authentication
+POST http://localhost:3000/api/bookings
+Content-Type: application/json
+
+{
+  "resourceId": "RESOURCE_ID",
+  "startTime": "2025-10-20T14:00:00.000Z",
+  "endTime": "2025-10-20T16:00:00.000Z"
+}
+
+# ========================================
+# STEP 7: MULTIPLE WAITLIST SCENARIOS
+# ========================================
+
+### Create another time slot with 4 students for capacity 2
+
+### Student 1: Book 14:00-16:00 (CONFIRMED 1/2)
+POST http://localhost:3000/api/bookings
+Content-Type: application/json
+Authorization: Bearer STUDENT1_TOKEN
+
+{
+  "resourceId": "RESOURCE_ID",
+  "startTime": "2025-10-21T14:00:00.000Z",
+  "endTime": "2025-10-21T16:00:00.000Z"
+}
+
+### Student 2: Book 14:00-16:00 (CONFIRMED 2/2)
+POST http://localhost:3000/api/bookings
+Content-Type: application/json
+Authorization: Bearer STUDENT2_TOKEN
+
+{
+  "resourceId": "RESOURCE_ID",
+  "startTime": "2025-10-21T14:00:00.000Z",
+  "endTime": "2025-10-21T16:00:00.000Z"
+}
+
+### Student 3: Book 14:00-16:00 (WAITLISTED position 1)
+POST http://localhost:3000/api/bookings
+Content-Type: application/json
+Authorization: Bearer STUDENT3_TOKEN
+
+{
+  "resourceId": "RESOURCE_ID",
+  "startTime": "2025-10-21T14:00:00.000Z",
+  "endTime": "2025-10-21T16:00:00.000Z"
+}
+
+### Student 4: Book 14:00-16:00 (WAITLISTED position 2)
+POST http://localhost:3000/api/bookings
+Content-Type: application/json
+Authorization: Bearer STUDENT4_TOKEN
+
+{
+  "resourceId": "RESOURCE_ID",
+  "startTime": "2025-10-21T14:00:00.000Z",
+  "endTime": "2025-10-21T16:00:00.000Z"
+}
+
+### Cancel Student 1's booking (Student 3 should be promoted)
+DELETE http://localhost:3000/api/bookings/STUDENT1_BOOKING_ID
+Authorization: Bearer STUDENT1_TOKEN
+
+### Check Student 3's status (should be CONFIRMED now)
+GET http://localhost:3000/api/bookings
+Authorization: Bearer STUDENT3_TOKEN
+
+### Check Student 4's status (should be WAITLISTED position 1 now)
+GET http://localhost:3000/api/bookings
+Authorization: Bearer STUDENT4_TOKEN
+
+# ========================================
+# STEP 8: DIFFERENT TIME SLOTS
+# ========================================
+
+### Book different time slot on same day (no overlap)
+POST http://localhost:3000/api/bookings
+Content-Type: application/json
+Authorization: Bearer ALICE_TOKEN
+
+{
+  "resourceId": "RESOURCE_ID",
+  "startTime": "2025-10-20T08:00:00.000Z",
+  "endTime": "2025-10-20T10:00:00.000Z"
+}
+
+### Book different day
+POST http://localhost:3000/api/bookings
+Content-Type: application/json
+Authorization: Bearer ALICE_TOKEN
+
+{
+  "resourceId": "RESOURCE_ID",
+  "startTime": "2025-10-21T10:00:00.000Z",
+  "endTime": "2025-10-21T12:00:00.000Z"
+}
+
+# ========================================
+# NOTES
+# ========================================
+
+# Booking Rules:
+# - All bookings must be exactly 2 hours (120 minutes)
+# - Bookings must be in the future
+# - Users can only have one booking per time slot
+# - When capacity is reached, users are added to waitlist
+# - Cancelling a confirmed booking promotes the first waitlisted user
+# - Waitlist positions are automatically reordered
+
+# Status Values:
+# - CONFIRMED: Booking is confirmed
+# - WAITLISTED: User is on waitlist with a position
+# - CANCELLED: Booking has been cancelled
+
+# Expected Behavior:
+# 1. First N bookings (N = capacity) are CONFIRMED
+# 2. Additional bookings are WAITLISTED with positions 1, 2, 3...
+# 3. Cancelling a CONFIRMED booking promotes waitlist position 1
+# 4. All waitlist positions shift down when someone is promoted
