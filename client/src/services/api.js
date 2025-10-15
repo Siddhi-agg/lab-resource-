@@ -61,6 +61,13 @@ export const bookingsAPI = {
   getById: (id) => api.get(`/bookings/${id}`),
   create: (resourceId, startTime, endTime) =>
     api.post('/bookings', { resourceId, startTime, endTime }),
+  createRecurring: (data) => api.post('/bookings/recurring', data),
+  getRecurringSeries: (recurringBookingId) =>
+    api.get(`/bookings/recurring/${recurringBookingId}`),
+  cancelRecurringSeries: (recurringBookingId, cancelFuture = false) =>
+    api.delete(`/bookings/recurring/${recurringBookingId}`, {
+      params: { cancelFuture },
+    }),
   cancel: (id) => api.delete(`/bookings/${id}`),
 };
 

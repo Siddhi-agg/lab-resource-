@@ -71,10 +71,34 @@ router.post(
       },
     });
 
-    const response: ResourceResponse = {
+    // Automatically create recurring rules for all 7 days (Mon-Sun)
+    // This ensures the resource is immediately available for booking
+    const today = new Date();
+    const startDate = new Date(today);
+    startDate.setHours(0, 0, 0, 0);
+
+    const recurringRules = [];
+    
+    // Create rules for all 7 days of the week
+    for (let dayOfWeek = 0; dayOfWeek <= 6; dayOfWeek++) {
+      const rule = await prisma.recurringRule.create({
+        data: {
+          resourceId: resource.id,
+          dayOfWeek, // 0=Sunday, 1=Monday, ..., 6=Saturday
+          startTime: `${String(startHour).padStart(2, '0')}:00`,
+          endTime: `${String(endHour).padStart(2, '0')}:00`,
+          startDate,
+          endDate: null, // Ongoing availability
+        },
+      });
+      recurringRules.push(rule);
+    }
+
+    const response = {
       success: true,
-      message: 'Resource created successfully',
+      message: `Resource created successfully with availability rules for all 7 days`,
       resource,
+      recurringRules,
     };
 
     res.status(201).json(response);
@@ -334,6 +358,248 @@ router.get(
       success: true,
       message: 'Recurring rules retrieved successfully',
       rules,
+    };
+
+    res.status(200).json(response);
+  })
+);
+
+// PUT /api/resources/:id - Admin updates resource
+router.put(
+  '/:id',
+  authenticateJWT,
+  authorizeRole(Role.ADMIN),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const {
+      name,
+      description,
+      capacity,
+      slotDuration,
+      startHour,
+      endHour,
+      imageUrl,
+    } = req.body;
+
+    // Check if resource exists
+    const existingResource = await prisma.resource.findUnique({
+      where: { id },
+    });
+
+    if (!existingResource) {
+      throw new AppError('Resource not found', 404);
+    }
+
+    // Validation
+    if (capacity && capacity < 1) {
+      throw new AppError('Capacity must be at least 1', 400);
+    }
+
+    if (slotDuration && (slotDuration < 15 || slotDuration > 480)) {
+      throw new AppError(
+        'Slot duration must be between 15 and 480 minutes',
+        400
+      );
+    }
+
+    if (
+      (startHour !== undefined && (startHour < 0 || startHour > 23)) ||
+      (endHour !== undefined && (endHour < 0 || endHour > 24))
+    ) {
+      throw new AppError('Hours must be between 0 and 24', 400);
+    }
+
+    if (
+      startHour !== undefined &&
+      endHour !== undefined &&
+      startHour >= endHour
+    ) {
+      throw new AppError('Start hour must be before end hour', 400);
+    }
+
+    // Update resource
+    const resource = await prisma.resource.update({
+      where: { id },
+      data: {
+        ...(name && { name }),
+        ...(description !== undefined && { description }),
+        ...(capacity && { capacity }),
+        ...(slotDuration && { slotDuration }),
+        ...(startHour !== undefined && { startHour }),
+        ...(endHour !== undefined && { endHour }),
+        ...(imageUrl !== undefined && { imageUrl }),
+      },
+    });
+
+    const response: ResourceResponse = {
+      success: true,
+      message: 'Resource updated successfully',
+      resource,
+    };
+
+    res.status(200).json(response);
+  })
+);
+
+// DELETE /api/resources/:id - Admin deletes/deactivates resource
+router.delete(
+  '/:id',
+  authenticateJWT,
+  authorizeRole(Role.ADMIN),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+
+    // Check if resource exists
+    const resource = await prisma.resource.findUnique({
+      where: { id },
+    });
+
+    if (!resource) {
+      throw new AppError('Resource not found', 404);
+    }
+
+    // Check for future bookings
+    const futureBookings = await prisma.booking.findMany({
+      where: {
+        resourceId: id,
+        startTime: {
+          gte: new Date(),
+        },
+        status: {
+          in: ['CONFIRMED', 'WAITLISTED'],
+        },
+      },
+    });
+
+    if (futureBookings.length > 0) {
+      throw new AppError(
+        `Cannot delete resource with ${futureBookings.length} future booking(s). Cancel them first.`,
+        400
+      );
+    }
+
+    // Delete resource (will cascade to recurring rules)
+    await prisma.resource.delete({
+      where: { id },
+    });
+
+    const response: ResourceResponse = {
+      success: true,
+      message: 'Resource deleted successfully',
+    };
+
+    res.status(200).json(response);
+  })
+);
+
+// PUT /api/resources/:id/rules/:ruleId - Admin updates recurring rule
+router.put(
+  '/:id/rules/:ruleId',
+  authenticateJWT,
+  authorizeRole(Role.ADMIN),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { id, ruleId } = req.params;
+    const { dayOfWeek, startTime, endTime, startDate, endDate } = req.body;
+
+    // Check if rule exists and belongs to resource
+    const existingRule = await prisma.recurringRule.findUnique({
+      where: { id: ruleId },
+    });
+
+    if (!existingRule || existingRule.resourceId !== id) {
+      throw new AppError('Recurring rule not found', 404);
+    }
+
+    // Validation
+    if (dayOfWeek !== undefined && (dayOfWeek < 0 || dayOfWeek > 6)) {
+      throw new AppError(
+        'dayOfWeek must be between 0 (Sunday) and 6 (Saturday)',
+        400
+      );
+    }
+
+    if (startTime && !isValidTimeFormat(startTime)) {
+      throw new AppError('startTime must be in HH:MM format', 400);
+    }
+
+    if (endTime && !isValidTimeFormat(endTime)) {
+      throw new AppError('endTime must be in HH:MM format', 400);
+    }
+
+    const finalStartTime = startTime || existingRule.startTime;
+    const finalEndTime = endTime || existingRule.endTime;
+
+    if (!isValidTimeRange(finalStartTime, finalEndTime)) {
+      throw new AppError('startTime must be before endTime', 400);
+    }
+
+    let startDateObj = undefined;
+    if (startDate) {
+      startDateObj = new Date(startDate);
+      if (isNaN(startDateObj.getTime())) {
+        throw new AppError('Invalid startDate format', 400);
+      }
+    }
+
+    let endDateObj = undefined;
+    if (endDate !== undefined) {
+      if (endDate === null) {
+        endDateObj = null;
+      } else {
+        endDateObj = new Date(endDate);
+        if (isNaN(endDateObj.getTime())) {
+          throw new AppError('Invalid endDate format', 400);
+        }
+      }
+    }
+
+    // Update rule
+    const rule = await prisma.recurringRule.update({
+      where: { id: ruleId },
+      data: {
+        ...(dayOfWeek !== undefined && { dayOfWeek }),
+        ...(startTime && { startTime }),
+        ...(endTime && { endTime }),
+        ...(startDateObj && { startDate: startDateObj }),
+        ...(endDateObj !== undefined && { endDate: endDateObj }),
+      },
+    });
+
+    const response: RecurringRuleResponse = {
+      success: true,
+      message: 'Recurring rule updated successfully',
+      rule,
+    };
+
+    res.status(200).json(response);
+  })
+);
+
+// DELETE /api/resources/:id/rules/:ruleId - Admin deletes recurring rule
+router.delete(
+  '/:id/rules/:ruleId',
+  authenticateJWT,
+  authorizeRole(Role.ADMIN),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { id, ruleId } = req.params;
+
+    // Check if rule exists and belongs to resource
+    const existingRule = await prisma.recurringRule.findUnique({
+      where: { id: ruleId },
+    });
+
+    if (!existingRule || existingRule.resourceId !== id) {
+      throw new AppError('Recurring rule not found', 404);
+    }
+
+    // Delete rule
+    await prisma.recurringRule.delete({
+      where: { id: ruleId },
+    });
+
+    const response: RecurringRuleResponse = {
+      success: true,
+      message: 'Recurring rule deleted successfully',
     };
 
     res.status(200).json(response);

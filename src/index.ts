@@ -6,6 +6,7 @@ import authRoutes from './routes/auth';
 import resourceRoutes from './routes/resources';
 import adminRoutes from './routes/admin';
 import bookingRoutes from './routes/bookings';
+import recurringBookingRoutes from './routes/recurringBookings';
 import { errorHandler } from './utils/errorHandler';
 import { authenticateJWT, authorizeRole } from './middleware/auth';
 import { Role } from './types';
@@ -40,6 +41,7 @@ app.get('/health', (req: Request, res: Response) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/resources', resourceRoutes);
 app.use('/api/bookings', bookingRoutes);
+app.use('/api/bookings', recurringBookingRoutes); // Recurring booking endpoints
 app.use('/api/admin', adminRoutes);
 
 // Protected route examples

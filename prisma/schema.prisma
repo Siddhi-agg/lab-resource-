@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -23,59 +20,63 @@ model User {
   @@map("users")
 }
 
-enum Role {
-  STUDENT
-  TA
-  ADMIN
-}
-
 model Resource {
-  id              String          @id @default(uuid())
-  name            String
-  description     String?
-  capacity        Int
-  slotDuration    Int             @default(120) // Duration in minutes (default: 2 hours)
-  startHour       Int             @default(8)   // Start hour (default: 8 AM)
-  endHour         Int             @default(22)  // End hour (default: 10 PM)
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-  recurringRules  RecurringRule[]
-  bookings        Booking[]
+  id             String          @id @default(uuid())
+  name           String
+  description    String?
+  capacity       Int
+  slotDuration   Int             @default(120)
+  startHour      Int             @default(8)
+  endHour        Int             @default(22)
+  imageUrl       String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  bookings       Booking[]
+  recurringRules RecurringRule[]
 
   @@map("resources")
 }
 
 model RecurringRule {
-  id           String    @id @default(uuid())
-  resourceId   String
-  resource     Resource  @relation(fields: [resourceId], references: [id], onDelete: Cascade)
-  dayOfWeek    Int       // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
-  startTime    String    // Format: "HH:MM" (e.g., "09:00")
-  endTime      String    // Format: "HH:MM" (e.g., "17:00")
-  startDate    DateTime  // When this rule becomes active
-  endDate      DateTime? // When this rule expires (null = indefinite)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id         String    @id @default(uuid())
+  resourceId String
+  dayOfWeek  Int
+  startTime  String
+  endTime    String
+  startDate  DateTime
+  endDate    DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  resource   Resource  @relation(fields: [resourceId], references: [id], onDelete: Cascade)
 
   @@map("recurring_rules")
 }
 
 model Booking {
-  id               String        @id @default(uuid())
-  userId           String
-  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  resourceId       String
-  resource         Resource      @relation(fields: [resourceId], references: [id], onDelete: Cascade)
-  startTime        DateTime
-  endTime          DateTime
-  status           BookingStatus @default(CONFIRMED)
-  waitlistPosition Int?          // Position in waitlist (null if confirmed)
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  id                 String        @id @default(uuid())
+  userId             String
+  resourceId         String
+  startTime          DateTime
+  endTime            DateTime
+  status             BookingStatus @default(CONFIRMED)
+  waitlistPosition   Int?
+  recurringBookingId String?       // Links bookings created together as a series
+  occurrenceNumber   Int?          // Week number in the series (1, 2, 3, etc.)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  resource           Resource      @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  user               User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([resourceId, startTime, endTime])
   @@index([userId])
+  @@index([recurringBookingId])
   @@map("bookings")
+}
+
+enum Role {
+  STUDENT
+  TA
+  ADMIN
 }
 
 enum BookingStatus {

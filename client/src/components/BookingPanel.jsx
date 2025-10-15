@@ -9,6 +9,8 @@ const BookingPanel = ({ resource, selectedSlot, onBookingComplete }) => {
   const [myBookings, setMyBookings] = useState([]);
   const [loading, setLoading] = useState(false);
   const [bookingInProgress, setBookingInProgress] = useState(false);
+  const [isRecurring, setIsRecurring] = useState(false);
+  const [numberOfWeeks, setNumberOfWeeks] = useState(1);
 
   useEffect(() => {
     if (resource) {
@@ -38,17 +40,44 @@ const BookingPanel = ({ resource, selectedSlot, onBookingComplete }) => {
 
     try {
       setBookingInProgress(true);
-      const response = await bookingsAPI.create(
-        resource.id,
-        selectedSlot.startTime,
-        selectedSlot.endTime
-      );
-
-      if (response.data.success) {
-        toast.success(response.data.message);
-        await fetchMyBookings();
-        if (onBookingComplete) onBookingComplete();
+      
+      let response;
+      if (isRecurring && numberOfWeeks > 1) {
+        // Create recurring booking
+        response = await bookingsAPI.createRecurring({
+          resourceId: resource.id,
+          startTime: selectedSlot.startTime,
+          endTime: selectedSlot.endTime,
+          numberOfWeeks: numberOfWeeks,
+        });
+        
+        if (response.data.success) {
+          const summary = response.data.summary;
+          toast.success(
+            `Created ${summary.confirmed} confirmed and ${summary.waitlisted} waitlisted bookings!${
+              summary.failed > 0 ? ` (${summary.failed} failed)` : ''
+            }`
+          );
+        }
+      } else {
+        // Create single booking
+        response = await bookingsAPI.create(
+          resource.id,
+          selectedSlot.startTime,
+          selectedSlot.endTime
+        );
+        
+        if (response.data.success) {
+          toast.success(response.data.message);
+        }
       }
+
+      await fetchMyBookings();
+      if (onBookingComplete) onBookingComplete();
+      
+      // Reset recurring options
+      setIsRecurring(false);
+      setNumberOfWeeks(1);
     } catch (error) {
       const message =
         error.response?.data?.message || 'Failed to create booking';
@@ -144,6 +173,53 @@ const BookingPanel = ({ resource, selectedSlot, onBookingComplete }) => {
               {selectedSlot.waitlistCount > 0 && (
                 <div className="text-sm text-orange-600 mt-1">
                   {selectedSlot.waitlistCount} on waitlist
+                </div>
+              )}
+            </div>
+
+            {/* Recurring Booking Options */}
+            <div className="border border-gray-200 rounded-lg p-4 space-y-3">
+              <label className="flex items-center space-x-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isRecurring}
+                  onChange={(e) => {
+                    setIsRecurring(e.target.checked);
+                    if (!e.target.checked) setNumberOfWeeks(1);
+                  }}
+                  className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                />
+                <span className="text-sm font-medium text-gray-700">
+                  Repeat weekly (recurring booking)
+                </span>
+              </label>
+
+              {isRecurring && (
+                <div className="pl-6 space-y-2">
+                  <label className="block text-sm text-gray-600">
+                    Number of weeks (including this week)
+                  </label>
+                  <div className="flex items-center space-x-2">
+                    <input
+                      type="number"
+                      min="1"
+                      max="12"
+                      value={numberOfWeeks}
+                      onChange={(e) => {
+                        const value = parseInt(e.target.value) || 1;
+                        setNumberOfWeeks(Math.max(1, Math.min(12, value)));
+                      }}
+                      className="input w-20 text-center"
+                    />
+                    <span className="text-sm text-gray-600">
+                      (max 12 weeks)
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500">
+                    This will book the same time slot every {' '}
+                    {format(parseISO(selectedSlot.startTime), 'EEEE')} for{' '}
+                    {numberOfWeeks} week{numberOfWeeks > 1 ? 's' : ''}
+                  </p>
                 </div>
               )}
             </div>

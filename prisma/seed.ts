@@ -120,8 +120,8 @@ async function main() {
   const oneYearLater = new Date(weekMonday);
   oneYearLater.setFullYear(weekMonday.getFullYear() + 1);
 
-  for (let day = 1; day <= 5; day++) {
-    // Monday to Friday
+  // Monday to Sunday (0=Sunday, 1=Monday, ..., 6=Saturday)
+  for (let day = 0; day <= 6; day++) {
     await prisma.recurringRule.upsert({
       where: { id: `comp-lab-rule-${day}` },
       update: {},
@@ -136,10 +136,10 @@ async function main() {
       },
     });
   }
-  console.log('✅ Created recurring rules for Computer Lab A (Mon-Fri)');
+  console.log('✅ Created recurring rules for Computer Lab A (Mon-Sun)');
 
-  // Create recurring rules for Physics Lab (Monday to Thursday)
-  for (let day = 1; day <= 4; day++) {
+  // Create recurring rules for Physics Lab (Monday to Friday)
+  for (let day = 1; day <= 5; day++) {
     await prisma.recurringRule.upsert({
       where: { id: `physics-lab-rule-${day}` },
       update: {},
@@ -154,10 +154,10 @@ async function main() {
       },
     });
   }
-  console.log('✅ Created recurring rules for Physics Lab (Mon-Thu)');
+  console.log('✅ Created recurring rules for Physics Lab (Mon-Fri)');
 
-  // Create recurring rules for Chemistry Lab (Monday to Friday)
-  for (let day = 1; day <= 5; day++) {
+  // Create recurring rules for Chemistry Lab (Monday to Sunday)
+  for (let day = 0; day <= 6; day++) {
     await prisma.recurringRule.upsert({
       where: { id: `chem-lab-rule-${day}` },
       update: {},
@@ -172,7 +172,7 @@ async function main() {
       },
     });
   }
-  console.log('✅ Created recurring rules for Chemistry Lab (Mon-Fri)');
+  console.log('✅ Created recurring rules for Chemistry Lab (Mon-Sun)');
 
   console.log('\n🎉 Database seeded successfully!');
   console.log('\n📝 Test Credentials:');
